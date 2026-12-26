@@ -1,14 +1,31 @@
 
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'data/complaint_data.dart';
 import 'screens/role_selection_screen.dart';
 
-void main() {
-  // Membuat penyimpanan data komplain satu kali
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  const supabaseKey = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+  );
+
+  if (supabaseKey.isEmpty) {
+    throw StateError('SUPABASE_PUBLISHABLE_KEY belum diatur.');
+  }
+
+  await Supabase.initialize(
+    url: 'https://qahsbqahkvvcvbjypgsq.supabase.co',
+    publishableKey: supabaseKey,
+  );
+
   final complaintData = ComplaintData();
 
   runApp(
-    SmartKostApp(complaintData: complaintData),
+    SmartKostApp(
+      complaintData: complaintData,
+    ),
   );
 }
 
@@ -25,30 +42,21 @@ class SmartKostApp extends StatelessWidget {
     return MaterialApp(
       title: 'Smart Kost',
       debugShowCheckedModeBanner: false,
-
       theme: ThemeData(
         useMaterial3: true,
-
-        // Warna utama aplikasi
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF0B1F4D),
           primary: const Color(0xFF0B1F4D),
           secondary: const Color(0xFF1D4ED8),
           surface: Colors.white,
         ),
-
-        // Background halaman
         scaffoldBackgroundColor: const Color(0xFFF8FAFC),
-
-        // AppBar
         appBarTheme: const AppBarTheme(
           backgroundColor: Colors.white,
           foregroundColor: Color(0xFF0B1F4D),
           elevation: 0,
           centerTitle: false,
         ),
-
-        // Tampilan Card
         cardTheme: CardThemeData(
           color: Colors.white,
           elevation: 0,
@@ -56,8 +64,6 @@ class SmartKostApp extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
           ),
         ),
-
-        // Tampilan tombol utama
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFF0B1F4D),
@@ -73,7 +79,6 @@ class SmartKostApp extends StatelessWidget {
           ),
         ),
       ),
-
       home: RoleSelectionScreen(
         complaintData: complaintData,
       ),

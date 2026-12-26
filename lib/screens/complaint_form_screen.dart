@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../data/complaint_data.dart';
+import '../services/complaint_api.dart';
 
 class ComplaintFormScreen extends StatefulWidget {
   final ComplaintData complaintData;
@@ -17,8 +18,7 @@ class ComplaintFormScreen extends StatefulWidget {
       _ComplaintFormScreenState();
 }
 
-class _ComplaintFormScreenState
-    extends State<ComplaintFormScreen> {
+class _ComplaintFormScreenState extends State<ComplaintFormScreen> {
   static const Color navy = Color(0xFF0B1F4D);
   static const Color blue = Color(0xFF1D4ED8);
   static const Color muted = Color(0xFF64748B);
@@ -29,6 +29,7 @@ class _ComplaintFormScreenState
   final _descriptionController = TextEditingController();
 
   String _selectedCategory = 'Fasilitas';
+  bool _isSubmitting = false;
 
   final List<String> _categories = [
     'Fasilitas',
@@ -37,22 +38,48 @@ class _ComplaintFormScreenState
     'Lainnya',
   ];
 
-  void _submitComplaint() {
-    if (_formKey.currentState!.validate()) {
-      widget.complaintData.addComplaint(
+  // Mengirim komplain ke Supabase melalui REST API
+  Future<void> _submitComplaint() async {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    try {
+      await ComplaintApi.createComplaint(
         title: _titleController.text.trim(),
-        description: _descriptionController.text.trim(),
         category: _selectedCategory,
+        description: _descriptionController.text.trim(),
       );
+
+      if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Komplain berhasil dikirim!'),
+          content: Text('Komplain berhasil dikirim ke server!'),
           backgroundColor: Color(0xFF15803D),
         ),
       );
 
-      Navigator.pop(context);
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal mengirim komplain: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
     }
   }
 
@@ -145,7 +172,6 @@ class _ComplaintFormScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FC),
-
       appBar: AppBar(
         backgroundColor: Colors.white,
         foregroundColor: navy,
@@ -160,7 +186,6 @@ class _ComplaintFormScreenState
           ),
         ),
       ),
-
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Form(
@@ -192,9 +217,7 @@ class _ComplaintFormScreenState
                         size: 24,
                       ),
                     ),
-
                     const SizedBox(height: 15),
-
                     Text(
                       'Sampaikan Keluhan Anda',
                       style: GoogleFonts.inter(
@@ -203,9 +226,7 @@ class _ComplaintFormScreenState
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-
                     const SizedBox(height: 7),
-
                     Text(
                       'Bantu kami meningkatkan kenyamanan '
                       'hunian dengan melaporkan masalah '
@@ -231,9 +252,7 @@ class _ComplaintFormScreenState
                   fontWeight: FontWeight.w800,
                 ),
               ),
-
               const SizedBox(height: 5),
-
               Text(
                 'Lengkapi informasi berikut dengan benar.',
                 style: GoogleFonts.inter(
@@ -241,12 +260,10 @@ class _ComplaintFormScreenState
                   fontSize: 11,
                 ),
               ),
-
               const SizedBox(height: 22),
 
               // Judul
               _buildLabel('Judul Komplain'),
-
               TextFormField(
                 controller: _titleController,
                 style: GoogleFonts.inter(
@@ -272,7 +289,6 @@ class _ComplaintFormScreenState
 
               // Kategori
               _buildLabel('Kategori Komplain'),
-
               DropdownButtonFormField<String>(
                 initialValue: _selectedCategory,
                 isExpanded: true,
@@ -297,20 +313,21 @@ class _ComplaintFormScreenState
                     child: Text(category),
                   );
                 }).toList(),
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() {
-                      _selectedCategory = value;
-                    });
-                  }
-                },
+                onChanged: _isSubmitting
+                    ? null
+                    : (value) {
+                        if (value != null) {
+                          setState(() {
+                            _selectedCategory = value;
+                          });
+                        }
+                      },
               ),
 
               const SizedBox(height: 21),
 
               // Deskripsi
               _buildLabel('Deskripsi Komplain'),
-
               TextFormField(
                 controller: _descriptionController,
                 maxLines: 5,
@@ -380,13 +397,26 @@ class _ComplaintFormScreenState
                 width: double.infinity,
                 height: 54,
                 child: ElevatedButton.icon(
-                  onPressed: _submitComplaint,
-                  icon: const Icon(
-                    Icons.send_rounded,
-                    size: 18,
-                  ),
+                  onPressed: _isSubmitting
+                      ? null
+                      : _submitComplaint,
+                  icon: _isSubmitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(
+                          Icons.send_rounded,
+                          size: 18,
+                        ),
                   label: Text(
-                    'Kirim Komplain',
+                    _isSubmitting
+                        ? 'Mengirim...'
+                        : 'Kirim Komplain',
                     style: GoogleFonts.inter(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -395,6 +425,8 @@ class _ComplaintFormScreenState
                   style: ElevatedButton.styleFrom(
                     backgroundColor: navy,
                     foregroundColor: Colors.white,
+                    disabledBackgroundColor: navy.withValues(alpha: 0.6),
+                    disabledForegroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(15),
